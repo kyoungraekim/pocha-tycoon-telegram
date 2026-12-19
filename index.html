@@ -2468,7 +2468,7 @@
     if(navScroller && navBtn){
       const br = navBtn.getBoundingClientRect(), sr = navScroller.getBoundingClientRect();
       const target = navScroller.scrollLeft + (br.left - sr.left) - (navScroller.clientWidth - br.width) / 2;
-      navScroller.scrollTo({ left: Math.max(0, target), behavior: "smooth" });
+      (navScroller.scrollTo ? navScroller.scrollTo.bind(navScroller) : function(){})({ left: Math.max(0, target), behavior: "smooth" });
     }
     if(name !== "games"){ stopPlay(); $("#play-box").classList.add("hidden"); }
     if(name === "home" && typeof renderFirstNight === "function") renderFirstNight();
@@ -2641,8 +2641,8 @@
   }
   $("#register-btn").addEventListener("click", async () => {
     if(S.registered || $("#register-btn").disabled) return;
-    const name = $("#tavern-name-input").value.trim();
-    if(!name){ toast("⚠️ " + (gx2("Enter a tavern name", "屋台名を入力してください", "주점 이름을 입력하세요"))); return; }
+    let name = $("#tavern-name-input").value.trim();
+    if(!name){ name = gx2("Gnome Pocha", "ノーム屋台", "노움포차"); $("#tavern-name-input").value = name; }
     $("#register-btn").disabled = true;
     await tx(t("reg_title"), "RegisterTavern(\"" + name.slice(0, 14) + "\")");
     S.registered = true; S.tavernName = name.slice(0, 14); addCoins(180); addXP(10);
@@ -5924,7 +5924,7 @@
   try{ __hadSave = !!localStorage.getItem(SAVE_KEY); }catch(e){}
   if(TG){
     try{
-      TG.ready(); TG.expand();
+      TG.ready(); TG.expand(); try{ if(TG.requestFullscreen) TG.requestFullscreen(); }catch(e2){}
       if(TG.disableVerticalSwipes) TG.disableVerticalSwipes();
       if(TG.setHeaderColor) TG.setHeaderColor("#150e07");
       if(TG.setBackgroundColor) TG.setBackgroundColor("#150e07");
