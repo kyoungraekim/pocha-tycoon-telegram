@@ -983,6 +983,12 @@
           </div>
           <div id="prem-cats"></div>
         </div>
+        <div class="panel" style="border-color:#ffd54a">
+          <h2 class="disp">⭐ Telegram Stars Shop</h2>
+          <p class="sub">Cosmetics &amp; convenience only — no pay-to-win. Paid in Telegram Stars (XTR). Payment support: message @PochaTycoonBot with /paysupport.</p>
+          <div id="stars-shop"></div>
+          <p class="sub" id="stars-note" style="margin-top:6px"></p>
+        </div>
         <div class="panel">
           <h2 class="disp" data-i18n="prem_inv_title">🎒 My Items</h2>
           <div id="prem-inv"></div>
@@ -3459,6 +3465,49 @@
     }
     save(); renderPremium();
   }
+
+  /* ================= Telegram Stars shop ================= */
+  const STARS_API_BASE = ""; // set to deployed Worker URL, e.g. https://pocha-tycoon-stars.<account>.workers.dev
+  const STARS_PRICES = { out_neon:25, out_cyber:35, out_tux:45, out_silk:55, out_gold:75, thm_retro:30, thm_neon:40, thm_iza:40, thm_roof:50, thm_hanok:50, imp_box:15, imp_fame:20, imp_golden:25, imp_regular:25, imp_vip:30, imp_sales:50 };
+  function starsGrant(it){
+    if(it.cat==="outfit"){ if(!S.ownedOutfits.includes(it.outfit))S.ownedOutfits.push(it.outfit); S.outfit=it.outfit; }
+    else if(it.cat==="theme"){ if(!(S.ownedThemes||[]).includes(it.theme))S.ownedThemes.push(it.theme); S.theme=it.theme; }
+    else if(it.cat==="impact"&&it.fx==="box"){ const pool=["goldleaf","ginseng","truffle","mango","caviar","saffron"]; for(let i=0;i<3;i++){const mid=pick(pool);S.mixInv[mid]=(S.mixInv[mid]||0)+1;} }
+    else if(it.cat==="impact"){ S.premInv[it.id]=(S.premInv[it.id]||0)+1; }
+    save(); renderPremium(); renderShop(); renderScene(); if(S.registered)renderLab();
+  }
+  async function starsSyncEntitlements(){
+    const tg=window.Telegram&&window.Telegram.WebApp; if(!STARS_API_BASE||!tg||!tg.initData)return;
+    try{ const r=await fetch(STARS_API_BASE+"/api/entitlements",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({initData:tg.initData})});
+      const j=await r.json(); const applied=JSON.parse(localStorage.getItem("pocha_stars_applied")||"[]");
+      (j.items||[]).forEach(e=>{ if(!applied.includes(e.orderId)){ const it=PREM_ITEMS.find(x=>x.id===e.productId); if(it)starsGrant(it); applied.push(e.orderId);} });
+      localStorage.setItem("pocha_stars_applied",JSON.stringify(applied));
+    }catch(e){}
+  }
+  async function starsBuy(it){
+    const tg=window.Telegram&&window.Telegram.WebApp;
+    if(!STARS_API_BASE){ toast("⭐ Stars shop opening soon — support: /paysupport"); return; }
+    if(!tg||!tg.initData){ toast("⭐ Open in Telegram to pay with Stars"); return; }
+    try{ const r=await fetch(STARS_API_BASE+"/api/invoice",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({productId:it.id,initData:tg.initData})});
+      const j=await r.json(); if(!j.invoiceUrl)throw new Error("invoice");
+      tg.openInvoice(j.invoiceUrl,async st=>{ if(st==="paid"){ toast("⭐ Paid — applying item…"); for(let i=0;i<5;i++){ await new Promise(res=>setTimeout(res,1200)); await starsSyncEntitlements(); } sfx.bigwin(); }
+        else if(st==="cancelled")toast("⭐ Payment cancelled"); else if(st==="failed")toast("⭐ Payment failed — /paysupport"); });
+    }catch(e){ toast("⭐ Shop unavailable — /paysupport"); }
+  }
+  function renderStarsShop(){
+    const box=$("#stars-shop"); if(!box)return;
+    box.innerHTML=PREM_ITEMS.filter(it=>STARS_PRICES[it.id]).map(it=>{
+      const owned=premOwned(it);
+      const btn=owned?'<span class="tag green">'+t("prem_equipped")+'</span>':'<button class="btn gold small" data-sbuy="'+it.id+'">⭐ '+STARS_PRICES[it.id]+'</button>';
+      return '<div class="shop-item"><div class="prem-thumb">'+premThumb(it)+'</div><div class="info"><b>'+esc(premName(it))+'</b><p>'+esc(premDesc(it))+'</p></div>'+btn+'</div>';
+    }).join("");
+    $$("#stars-shop [data-sbuy]").forEach(b=>b.addEventListener("click",()=>starsBuy(PREM_ITEMS.find(x=>x.id===b.getAttribute("data-sbuy")))));
+    const note=$("#stars-note"); if(note)note.textContent=STARS_API_BASE?"":"Stars checkout activates once the shop server is connected. Prices shown in ⭐.";
+  }
+  const _renderPremium=renderPremium;
+  renderPremium=function(){ _renderPremium(); renderStarsShop(); };
+  starsSyncEntitlements();
+
   const premFaucetBtn = $("#prem-faucet");
   if(premFaucetBtn) premFaucetBtn.addEventListener("click", () => { S.gnot = (S.gnot || 0) + 50; save(); renderPremium(); sfx.coin(); toast(t("prem_faucet_toast")); });
 
